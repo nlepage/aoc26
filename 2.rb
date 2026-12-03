@@ -18,9 +18,9 @@ result2 = 0
 current = 'r'
 
 while remaining.values.sum != 0
-  current, index = best_nexts[current].find { |c, _| remaining.fetch(c, 0) != 0 }
+  current, distance = best_nexts[current].find { |c, _| remaining.fetch(c, 0) != 0 }
   remaining[current] = remaining[current] - 1
-  result2 += index
+  result2 += distance
 end
 
 p result2
