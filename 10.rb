@@ -47,3 +47,31 @@ is_shelter = ->(region, coord) { region[coord.first][coord.last] == 'S' }.curry
 separate_paths = regions.map { |region| find_robots(region).map { find_path(it, region, is_shelter.call(region)) } }
 
 p separate_paths.map { it.map(&:length).sum }.inject(&:*)
+
+broadcast_paths = regions.each_with_index.map do |region, region_index|
+  robots = []
+
+  region.length.times do |y|
+    region.first.length.times { |x| robots << [y, x] if region[y][x] == '@' }
+  end
+
+  paths = separate_paths[region_index]
+
+  closed = { [robots] => [] }
+  queue = [robots]
+
+  loop do
+    prev_coords = queue.shift
+    break closed[prev_coords] if prev_coords.all? { |y, x| region[y][x] == 'S' }
+
+    %w[U L D R].map { |d| prev_coords.map { move(it, d, region) } }.each do |coords|
+      next if coords == prev_coords
+      next if closed.key? coords
+
+      closed[coords] = [*closed[prev_coords], coords]
+      queue << coords
+    end
+  end
+end
+
+p broadcast_paths.map(&:length).inject(&:*)
