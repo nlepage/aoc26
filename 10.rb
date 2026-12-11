@@ -49,29 +49,40 @@ separate_paths = regions.map { |region| find_robots(region).map { find_path(it, 
 p separate_paths.map { it.map(&:length).sum }.inject(&:*)
 
 broadcast_paths = regions.each_with_index.map do |region, region_index|
-  robots = []
-
-  region.length.times do |y|
-    region.first.length.times { |x| robots << [y, x] if region[y][x] == '@' }
-  end
-
+  robots = find_robots(region)
   paths = separate_paths[region_index]
+  is_shelter_in_region = is_shelter.call(region)
+  is_in_path = ->(index, coord) { paths[index].include? coord }.curry
 
   closed = { [robots] => [] }
-  queue = [robots]
+  queue = [[robots]]
 
   loop do
-    prev_coords = queue.shift
-    break closed[prev_coords] if prev_coords.all? { |y, x| region[y][x] == 'S' }
+    prev_coords = queue.shift.first
+    break closed[prev_coords] if prev_coords.all?(is_shelter_in_region)
 
     %w[U L D R].map { |d| prev_coords.map { move(it, d, region) } }.each do |coords|
       next if coords == prev_coords
-      next if closed.key? coords
+      next if closed.key?(coords) # && closed[coords].length <= closed[prev_coords].length + 1
 
-      closed[coords] = [*closed[prev_coords], coords]
-      queue << coords
+      path = [*closed[prev_coords], coords]
+      closed[coords] = path
+
+      heuristic = coords.each_with_index.map do |robot, index|
+        path_to_path = find_path(robot, region, is_in_path.call(index))
+        next paths[index].length - paths[index].find_index(robot) if path_to_path.empty?
+
+        path_to_path.length + paths[index].length - paths[index].find_index(path_to_path.last)
+      end.sum
+      # heuristic = heuristic * 7 / 10
+      heuristic += path.length # cost
+
+      queue_index = queue.bsearch_index { |_, other_heuristic| other_heuristic > heuristic }
+      queue_index ||= queue.length
+
+      queue.insert(queue_index, [coords, heuristic])
     end
   end
 end
 
-p broadcast_paths.map(&:length).inject(&:*)
+p broadcast_paths.map(&:length) # .inject(&:*)
